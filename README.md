@@ -1,5 +1,12 @@
 # FMC Coach — Fewest Moves Challenge Training
 
+[![Website](https://img.shields.io/badge/Website-FMC%20Coach-brightgreen.svg)](https://ycube26.github.io/FMC_trainer/)
+[![Homepage](https://img.shields.io/badge/Homepage-YC's%20Cubing%20Tools-teal.svg)](https://ycube26.github.io/)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
+[![Dependencies: Zero](https://img.shields.io/badge/Dependencies-Zero%20(stdlib%20only)-blueviolet.svg)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Deploy Pages](https://github.com/ycube26/FMC_trainer/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/ycube26/FMC_trainer/actions/workflows/deploy-pages.yml)
+
 FMC (Fewest Moves Challenge) is an official WCA event where participants have 60 minutes to solve a Rubik's Cube in as few moves as possible in Half Turn Metric (HTM).
 
 FMC Coach provides a zero-dependency Python engine (`fmc_engine`), an offline-first local web workbench with an interactive 3D cube visualizer (`fmc_web`), and a CLI (`fmc_coach.py`).
@@ -47,7 +54,7 @@ python3 fmc_coach.py --export-static dist
 python3 -m http.server -d dist 8000   # Local preview
 ```
 
-A GitHub Actions workflow at `.github/workflows/deploy-pages.yml` automatically runs the test suite, builds `dist/`, and deploys to GitHub Pages (`https://<username>.github.io/fmc-coach/`) on every push to `main`.
+A GitHub Actions workflow at `.github/workflows/deploy-pages.yml` automatically runs the test suite, builds `dist/`, and deploys to GitHub Pages (`https://ycube26.github.io/FMC_trainer/`) on every push to `main`.
 
 ### Run Tests
 
