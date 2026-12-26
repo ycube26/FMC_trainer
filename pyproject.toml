@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fmc-coach"
+version = "0.2.0"
+description = "Core cube, NISS, and EO/DR/HTR engine for Fewest Moves Challenge training"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+fmc-coach = "fmc_web.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["fmc_engine*", "fmc_web*"]

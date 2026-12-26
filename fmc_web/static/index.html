@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FMC Coach — Fewest Moves Workbench</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">3×3</div>
+      <div>
+        <h1>FMC Coach</h1>
+        <p class="subtitle">NISS · EO · DR · HTR Workbench</p>
+      </div>
+    </div>
+
+    <nav class="mode-tabs" aria-label="Workspace modes">
+      <button class="tab-btn active" data-mode="workbench" type="button">Workbench</button>
+      <div id="drills-dropdown" class="drills-dropdown">
+        <button
+          id="drills-menu-btn"
+          class="tab-btn drills-menu-btn"
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          aria-controls="drills-menu"
+        >
+          <span id="drills-menu-label">Drills</span>
+          <span class="dropdown-caret" aria-hidden="true">▾</span>
+        </button>
+        <div id="drills-menu" class="drills-menu hidden" role="menu" aria-labelledby="drills-menu-btn">
+          <button class="drills-menu-item" data-mode="eo" role="menuitem" type="button">EO Drill</button>
+          <button class="drills-menu-item" data-mode="dr" role="menuitem" type="button">DR Drill</button>
+          <button class="drills-menu-item" data-mode="dr_finish" role="menuitem" type="button">DR Finish Drill</button>
+          <button class="drills-menu-item" data-mode="htr_reduction" role="menuitem" type="button">HTR Drill</button>
+          <button class="drills-menu-item" data-mode="htr_recognition" role="menuitem" type="button">HTR Recognition</button>
+          <button class="drills-menu-item" data-mode="htr" role="menuitem" type="button">HTR Finish Drill</button>
+          <button class="drills-menu-item" data-mode="leave_slice" role="menuitem" type="button">Leave Slice</button>
+          <button class="drills-menu-item" data-mode="double_slice" role="menuitem" type="button">Double Slice</button>
+        </div>
+      </div>
+      <button class="tab-btn" data-mode="review" type="button">Solve Review</button>
+      <button class="tab-btn" data-mode="resources" type="button">Resources</button>
+      <button class="tab-btn" data-mode="history" type="button">History</button>
+    </nav>
+
+    <div id="topbar-actions" class="topbar-actions">
+      <div id="timer-box" class="timer-box" title="Countdown timer (saved per drill)">
+        <span id="timer-display" class="mono">60:00</span>
+        <div class="timer-duration-wrap" title="Set time limit (minutes and seconds) for this drill">
+          <input id="timer-minutes" class="timer-minutes mono" type="number" min="0" max="180" step="1" value="60" aria-label="Drill time limit minutes">
+          <span class="timer-unit">m</span>
+          <input id="timer-seconds" class="timer-seconds mono" type="number" min="0" max="59" step="1" value="0" aria-label="Drill time limit seconds">
+          <span class="timer-unit">s</span>
+        </div>
+        <button id="timer-toggle" class="btn btn-sm" type="button">Start</button>
+        <button id="timer-reset" class="btn btn-sm btn-ghost" type="button">Reset</button>
+      </div>
+      <button id="new-scramble-btn" class="btn btn-secondary" type="button">New Scramble</button>
+      <button id="save-session-btn" class="btn btn-primary" type="button">Save Attempt</button>
+    </div>
+  </header>
+
+  <div id="static-engine-banner" class="static-engine-banner hidden" role="status" aria-live="polite">
+    <span id="static-engine-banner-text">Loading Python solver engine (Pyodide)…</span>
+    <button id="static-worker-cancel-btn" class="btn btn-sm btn-ghost hidden" type="button">Cancel Solve</button>
+  </div>
+
+  <main id="workspace-view" class="workspace">
+    <!-- Left Pane: 3D Cube, Camera, Timeline & 2D Net -->
+    <section class="panel viewer-panel">
+      <div id="drill-banner" class="drill-banner hidden">
+        <div>
+          <strong id="drill-title">Drill</strong>
+          <p id="drill-goal"></p>
+        </div>
+        <div class="inline-actions">
+          <button id="reset-skeleton-btn" class="btn btn-sm btn-ghost hidden" type="button">Reset Skeleton</button>
+          <span id="drill-status-badge" class="badge">In Progress</span>
+        </div>
+      </div>
+
+      <div class="viewer-toolbar">
+        <div class="pill-group" aria-label="Camera presets">
+          <button class="pill preset-btn active" data-preset="ufr" type="button">UFR</button>
+          <button class="pill preset-btn" data-preset="ufl" type="button">UFL</button>
+          <button class="pill preset-btn" data-preset="ubl" type="button">UBL</button>
+          <button class="pill preset-btn" data-preset="dfr" type="button">DFR</button>
+          <button class="pill preset-btn" data-preset="top" type="button">Top</button>
+        </div>
+
+        <div class="pill-group" aria-label="Cube view side">
+          <button class="pill side-btn active" data-side="auto" type="button">Auto</button>
+          <button class="pill side-btn" data-side="normal" type="button">Normal</button>
+          <button class="pill side-btn" data-side="inverse" type="button">Inverse</button>
+        </div>
+      </div>
+
+      <div class="stage-wrap">
+        <div id="cube-stage" class="cube-stage" title="Drag to orbit 3D cube"></div>
+        <div class="stage-hud">
+          <span id="active-side-pill" class="badge badge-normal">Normal</span>
+          <span class="drag-hint">Drag to rotate</span>
+        </div>
+      </div>
+
+      <div id="highlight-bar" class="highlight-bar">
+        <span class="label-sm">EO Bad-Edge Overlay:</span>
+        <div class="pill-group">
+          <button class="pill hl-btn active" data-axis="" type="button">Off</button>
+          <button class="pill hl-btn" data-axis="FB" type="button">FB</button>
+          <button class="pill hl-btn" data-axis="RL" type="button">RL</button>
+          <button class="pill hl-btn" data-axis="UD" type="button">UD</button>
+        </div>
+        <span id="hl-note" class="muted-sm"></span>
+      </div>
+
+      <div id="timeline-card" class="timeline-card">
+        <div class="timeline-header">
+          <span id="step-counter" class="mono">Step 0 / 0</span>
+          <div class="timeline-controls">
+            <button id="step-first" class="btn btn-sm btn-ghost" type="button" title="First step">|&lt;</button>
+            <button id="step-prev" class="btn btn-sm btn-ghost" type="button" title="Previous (Left Arrow)">&lt;</button>
+            <button id="step-play" class="btn btn-sm" type="button" title="Play / Pause (Space)">Play</button>
+            <button id="step-next" class="btn btn-sm btn-ghost" type="button" title="Next (Right Arrow)">&gt;</button>
+            <button id="step-last" class="btn btn-sm btn-ghost" type="button" title="Last step">&gt;|</button>
+          </div>
+        </div>
+        <input id="step-slider" type="range" min="0" max="0" value="0" aria-label="Timeline step">
+        <div id="trace-chips" class="trace-chips"></div>
+      </div>
+
+      <details class="net-details">
+        <summary>2D Unfolded Net (URFDLB)</summary>
+        <div id="cube-net" class="cube-net"></div>
+      </details>
+    </section>
+
+    <!-- Right Pane: NISS Scratchpad & Subgroup Diagnostics -->
+    <section class="panel editor-panel">
+      <div class="field-group">
+        <div class="field-header">
+          <label for="scramble-input">Scramble</label>
+          <div class="inline-actions">
+            <button id="copy-scramble-btn" class="btn btn-sm btn-ghost" type="button">Copy</button>
+            <button id="clear-niss-btn" class="btn btn-sm btn-ghost" type="button">Clear Solution</button>
+          </div>
+        </div>
+        <textarea id="scramble-input" class="textarea scramble-textarea mono" rows="2" spellcheck="false" autocomplete="off"
+                  placeholder="R' U' F ... R' U' F"></textarea>
+      </div>
+
+      <div id="htr-recog-panel" class="field-group htr-recog-panel hidden">
+        <div class="field-header">
+          <label for="htr-recog-corner">HTR Case</label>
+          <span id="htr-recog-preview" class="badge mono" aria-live="polite">—</span>
+        </div>
+        <form id="htr-recog-form" class="htr-recog-form" novalidate>
+          <label class="htr-recog-field" for="htr-recog-corner">
+            <span class="metric-label">Corner Case</span>
+            <select id="htr-recog-corner" class="input mono htr-recog-select">
+              <option value="">Select…</option>
+              <option value="0c">0c</option>
+              <option value="2c">2c</option>
+              <option value="4a">4a</option>
+              <option value="4b">4b</option>
+            </select>
+          </label>
+          <label class="htr-recog-field" for="htr-recog-qt">
+            <span class="metric-label">Quarter Turns</span>
+            <select id="htr-recog-qt" class="input mono htr-recog-select">
+              <option value="">Select…</option>
+              <option value="0">0</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+            </select>
+          </label>
+          <label class="htr-recog-field" for="htr-recog-edges">
+            <span class="metric-label">Edges Not in HTR</span>
+            <select id="htr-recog-edges" class="input mono htr-recog-select">
+              <option value="">Select…</option>
+              <option value="0">0e</option>
+              <option value="2">2e</option>
+              <option value="4">4e</option>
+              <option value="6">6e</option>
+              <option value="8">8e</option>
+            </select>
+          </label>
+          <button id="htr-recog-submit-btn" class="btn btn-primary htr-recog-submit" type="submit">Submit</button>
+        </form>
+        <div class="htr-recog-meta">
+          <span id="htr-recog-score" class="muted-sm mono">Session: 0 / 0 correct (streak: 0)</span>
+          <span class="muted-sm">Choose all three fields and click Submit · Stops timer, checks your case, and saves to History.</span>
+        </div>
+      </div>
+
+      <div id="niss-field-group" class="field-group">
+        <div class="field-header">
+          <label for="niss-input">NISS Scratchpad</label>
+          <span class="muted-sm">Use <code>(...)</code> for inverse moves · <code>//</code> for comments</span>
+        </div>
+        <textarea id="niss-input" class="textarea mono" rows="5" spellcheck="false"
+                  placeholder="R D U // EO on UD&#10;(F' D2 L2) // switch to inverse"></textarea>
+        <div class="scratchpad-actions">
+          <button id="submit-solution-btn" class="btn btn-primary" type="button">Submit Solution</button>
+          <span class="muted-sm">Stops the timer, grades your attempt, and saves it to History.</span>
+        </div>
+      </div>
+
+      <div id="error-banner" class="error-banner hidden" role="alert"></div>
+      <div id="submission-result" class="submission-result hidden" role="status" aria-live="polite">
+        <div class="submission-result-head">
+          <div class="submission-result-title-wrap">
+            <span id="submission-badge" class="badge">Submitted</span>
+            <strong id="submission-title">Solution Submitted</strong>
+          </div>
+          <div class="inline-actions">
+            <button id="submission-next-btn" class="btn btn-sm btn-secondary" type="button">Next Scramble</button>
+            <button id="submission-dismiss-btn" class="btn btn-sm btn-ghost" type="button" aria-label="Dismiss result">×</button>
+          </div>
+        </div>
+        <p id="submission-detail" class="submission-detail"></p>
+      </div>
+
+      <div id="summary-card" class="summary-card">
+        <div class="summary-metrics">
+          <div class="metric">
+            <span class="metric-label">Linear HTM</span>
+            <span id="metric-htm" class="metric-value mono">0</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Raw / Canceled</span>
+            <span id="metric-raw" class="metric-value mono">0 / -0</span>
+          </div>
+          <div id="skeleton-metric" class="metric">
+            <span id="skeleton-metric-label" class="metric-label">Skeleton</span>
+            <span id="skeleton-label" class="metric-value mono">—</span>
+          </div>
+          <div class="metric-badges">
+            <span id="badge-wca" class="badge badge-ok">WCA ≤80</span>
+            <span id="badge-solved" class="badge hidden">SOLVED</span>
+          </div>
+        </div>
+        <div class="linear-row">
+          <span class="label-sm">Linear:</span>
+          <code id="linear-moves" class="linear-code mono">(empty)</code>
+          <button id="copy-linear-btn" class="btn btn-sm btn-ghost" type="button">Copy</button>
+        </div>
+      </div>
+
+      <div id="eo-hunt-panel" class="eo-hunt-panel hidden">
+        <div class="eo-hunt-header">
+          <div>
+            <h3>Found EOs</h3>
+            <span id="eo-hunt-counts" class="muted-sm">Total: 0 · FB: 0 · RL: 0 · UD: 0</span>
+          </div>
+          <div class="inline-actions">
+            <button id="log-eo-btn" class="btn btn-sm btn-primary" type="button" disabled>+ Log EO</button>
+            <button id="clear-found-eos-btn" class="btn btn-sm btn-ghost" type="button">Clear List</button>
+          </div>
+        </div>
+        <div id="eo-hunt-list" class="eo-hunt-list"></div>
+      </div>
+
+      <div id="diagnostics-grid" class="diagnostics-grid">
+        <div class="diag-card">
+          <h3>Edge Orientation (EO)</h3>
+          <div id="eo-chips" class="axis-chips"></div>
+          <p id="eo-detail" class="muted-sm">Click an axis chip to highlight bad edges on the 3D cube.</p>
+        </div>
+
+        <div class="diag-card">
+          <h3>Domino Reduction (DR)</h3>
+          <div id="dr-chips" class="axis-chips"></div>
+          <p id="dr-detail" class="muted-sm">Goal: 0 bad corners, 0 bad edges, slice edges in slice.</p>
+          <div id="dr-finish-spoiler" class="htr-spoiler hidden">
+            <button id="reveal-dr-finish-btn" class="btn btn-sm btn-secondary" type="button">
+              Reveal Optimal DR Finish
+            </button>
+            <span id="dr-finish-text" class="mono hidden"></span>
+          </div>
+          <div id="slice-insertion-spoiler" class="htr-spoiler hidden">
+            <button id="reveal-slice-insertion-btn" class="btn btn-sm btn-secondary" type="button">
+              Reveal Optimal Slice Insertion
+            </button>
+            <span id="slice-insertion-text" class="mono hidden"></span>
+          </div>
+        </div>
+
+        <div class="diag-card diag-card-wide">
+          <div class="diag-head">
+            <h3>Half Turn Reduction (HTR)</h3>
+            <span id="htr-badge" class="badge">Not HTR</span>
+          </div>
+          <div id="htr-checks" class="htr-checks"></div>
+          <div id="htr-reduction-spoiler" class="htr-spoiler hidden">
+            <button id="reveal-htr-reduction-btn" class="btn btn-sm btn-secondary" type="button">
+              Reveal Optimal HTR
+            </button>
+            <span id="htr-reduction-text" class="mono hidden"></span>
+          </div>
+          <div id="htr-spoiler" class="htr-spoiler hidden">
+            <button id="reveal-htr-btn" class="btn btn-sm btn-secondary" type="button">
+              Reveal Optimal HTR Finish
+            </button>
+            <span id="htr-finish-text" class="mono hidden"></span>
+          </div>
+        </div>
+      </div>
+
+      <details id="eo-suggestions-panel" class="coach-details" open>
+        <summary>Optimal EO Suggestions (from Scramble)</summary>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Axis</th>
+                <th>Side</th>
+                <th>HTM</th>
+                <th>Sequence</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="eo-suggestions-body"></tbody>
+          </table>
+        </div>
+      </details>
+
+    </section>
+  </main>
+
+  <section id="review-view" class="review-view hidden">
+    <aside class="panel review-sidebar">
+      <div class="field-header">
+        <h2>Workbench Solves</h2>
+        <button id="refresh-review-btn" class="btn btn-sm" type="button">Refresh</button>
+      </div>
+      <div class="pill-group" aria-label="Filter workbench solves">
+        <button id="review-filter-all" class="pill review-filter-btn active" data-review-filter="all" type="button">All</button>
+        <button id="review-filter-solved" class="pill review-filter-btn" data-review-filter="solved" type="button">Solved Only</button>
+      </div>
+      <div id="review-solve-list" class="review-solve-list"></div>
+    </aside>
+
+    <section id="review-detail" class="panel review-detail">
+      <div id="review-empty" class="review-empty muted-sm">
+        Select a saved Workbench solve on the left to review its EO, DR, HTR, and Finish breakdown.
+      </div>
+      <div id="review-loading" class="review-loading hidden" role="status" aria-live="polite">
+        <div class="review-loading-spinner" aria-hidden="true"></div>
+        <div id="review-loading-title" class="review-loading-title">Analyzing solve &amp; running FMCbot…</div>
+        <p id="review-loading-subtitle" class="review-loading-subtitle muted-sm">
+          Searching EOs, DRs, HTRs, and finishes to score your solve and compare against FMCbot.
+        </p>
+        <div class="review-loading-bar" aria-hidden="true">
+          <div class="review-loading-bar-fill"></div>
+        </div>
+        <div id="review-loading-elapsed" class="review-loading-elapsed mono muted-sm">Elapsed: 0s</div>
+      </div>
+      <div id="review-content" class="review-content hidden">
+        <div class="review-header">
+          <div id="review-meta" class="review-meta"></div>
+          <button id="review-edit-btn" class="btn btn-secondary" type="button">Edit in Workbench</button>
+        </div>
+
+        <div id="review-score-card" class="review-score-card hidden">
+          <div class="review-score-hero">
+            <div class="review-score-number-wrap">
+              <span class="metric-label">Solve Score</span>
+              <div class="review-score-readout">
+                <span id="review-score-value" class="review-score-value mono">0</span>
+                <span class="review-score-max muted-sm mono">/ 100</span>
+              </div>
+            </div>
+            <span id="review-score-grade" class="badge"></span>
+          </div>
+          <div class="review-score-bar-track" aria-hidden="true">
+            <div id="review-score-bar-fill" class="review-score-bar-fill"></div>
+          </div>
+          <div id="review-score-breakdown" class="review-score-breakdown"></div>
+        </div>
+
+        <div class="review-code-grid">
+          <div class="review-code-box">
+            <span class="metric-label">Scramble</span>
+            <code id="review-scramble" class="mono"></code>
+          </div>
+          <div class="review-code-box">
+            <span class="metric-label">NISS Solution</span>
+            <code id="review-niss" class="mono"></code>
+          </div>
+          <div class="review-code-box">
+            <span class="metric-label">Linear Solution</span>
+            <code id="review-linear" class="mono"></code>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="review-section-title">Phase Breakdown (click a phase to jump the cube)</h3>
+          <div id="review-phases" class="review-phases-grid"></div>
+        </div>
+
+        <div class="review-insights-box">
+          <h3 class="review-section-title">Coaching Insights</h3>
+          <ul id="review-insights" class="review-insights"></ul>
+        </div>
+
+        <div id="review-fmcbot-card" class="review-fmcbot-card hidden">
+          <div class="review-fmcbot-head">
+            <div class="review-fmcbot-title-group">
+              <h3 class="review-section-title">FMCbot Solve</h3>
+              <span id="review-fmcbot-diff" class="badge"></span>
+            </div>
+            <div class="review-fmcbot-actions">
+              <button id="review-fmcbot-replay-btn" class="btn btn-sm btn-secondary" type="button">Replay FMCbot</button>
+              <button id="review-fmcbot-copy-btn" class="btn btn-sm btn-ghost" type="button">Copy Bot Solution</button>
+            </div>
+          </div>
+          <div id="review-fmcbot-phases" class="review-fmcbot-phases"></div>
+          <div class="review-fmcbot-code-grid">
+            <div class="review-code-box">
+              <span class="metric-label">FMCbot NISS</span>
+              <code id="review-fmcbot-niss" class="mono"></code>
+            </div>
+            <div class="review-code-box">
+              <span class="metric-label">FMCbot Linear</span>
+              <code id="review-fmcbot-linear" class="mono"></code>
+            </div>
+          </div>
+        </div>
+
+        <div class="review-replay-grid">
+          <div class="stage-wrap">
+            <div id="review-cube-stage" class="cube-stage review-cube-stage" title="Drag to orbit 3D cube"></div>
+            <div class="stage-hud">
+              <span id="review-side-pill" class="badge badge-normal">Normal</span>
+              <span class="drag-hint">Drag to rotate</span>
+            </div>
+          </div>
+
+          <div class="timeline-card review-timeline-card">
+            <div class="timeline-header">
+              <span id="review-step-counter" class="mono">Step 0 / 0</span>
+              <div class="pill-group" aria-label="Review replay source">
+                <button class="pill review-source-btn active" data-source="user" type="button">Your Solve</button>
+                <button class="pill review-source-btn" data-source="bot" type="button">FMCbot</button>
+              </div>
+              <div class="pill-group" aria-label="Review view side">
+                <button class="pill review-side-btn active" data-side="auto" type="button">Auto</button>
+                <button class="pill review-side-btn" data-side="normal" type="button">Normal</button>
+                <button class="pill review-side-btn" data-side="inverse" type="button">Inverse</button>
+              </div>
+            </div>
+            <div class="timeline-controls">
+              <button id="review-step-first" class="btn btn-sm btn-ghost" type="button">|&lt;</button>
+              <button id="review-step-prev" class="btn btn-sm btn-ghost" type="button">&lt;</button>
+              <button id="review-step-play" class="btn btn-sm" type="button">Play</button>
+              <button id="review-step-next" class="btn btn-sm btn-ghost" type="button">&gt;</button>
+              <button id="review-step-last" class="btn btn-sm btn-ghost" type="button">&gt;|</button>
+            </div>
+            <input id="review-step-slider" type="range" min="0" max="0" value="0" aria-label="Review timeline step">
+            <div id="review-trace-chips" class="trace-chips review-trace-chips"></div>
+          </div>
+        </div>
+
+        <details id="review-eo-panel" class="coach-details">
+          <summary>Optimal EO Suggestions (from Scramble)</summary>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Axis</th>
+                  <th>Side</th>
+                  <th>HTM</th>
+                  <th>Sequence</th>
+                </tr>
+              </thead>
+              <tbody id="review-eo-body"></tbody>
+            </table>
+          </div>
+        </details>
+
+        <details id="review-dr-panel" class="coach-details hidden">
+          <summary id="review-dr-summary">Optimal DR Suggestions (from Scramble, EO + DR)</summary>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Axes (EO→DR)</th>
+                  <th>Total HTM</th>
+                  <th>Case</th>
+                  <th>EO</th>
+                  <th>DR</th>
+                </tr>
+              </thead>
+              <tbody id="review-dr-body"></tbody>
+            </table>
+          </div>
+        </details>
+
+        <div class="field-group">
+          <div class="field-header">
+            <label for="review-comment-input">Review Notes</label>
+            <button id="review-save-comment-btn" class="btn btn-sm btn-primary" type="button">Save Note</button>
+          </div>
+          <textarea id="review-comment-input" class="textarea" rows="3" maxlength="2000"
+                    placeholder="Notes about missed cancellations, better EO/DR branches, or slice insertions..."></textarea>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section id="history-view" class="history-view hidden">
+    <div class="history-tabs-bar">
+      <nav id="history-mode-tabs" class="mode-tabs" role="tablist" aria-label="Filter history by mode">
+        <button class="tab-btn history-tab-btn active" data-history-mode="all" role="tab" aria-selected="true">All <span class="history-tab-count">0</span></button>
+        <button class="tab-btn history-tab-btn" data-history-mode="workbench" role="tab" aria-selected="false">Workbench <span class="history-tab-count">0</span></button>
+        <button class="tab-btn history-tab-btn" data-history-mode="eo" role="tab" aria-selected="false">EO Drill <span class="history-tab-count">0</span></button>
+        <button class="tab-btn history-tab-btn" data-history-mode="dr" role="tab" aria-selected="false">DR Drill <span class="history-tab-count">0</span></button>
+        <button class="tab-btn history-tab-btn" data-history-mode="dr_finish" role="tab" aria-selected="false">DR Finish Drill <span class="history-tab-count">0</span></button>
+        <button class="tab-btn history-tab-btn" data-history-mode="htr_reduction" role="tab" aria-selected="false">HTR Drill <span class="history-tab-count">0</span></button>
+        <button class="tab-btn history-tab-btn" data-history-mode="htr_recognition" role="tab" aria-selected="false">HTR Recognition <span class="history-tab-count">0</span></button>
+        <button class="tab-btn history-tab-btn" data-history-mode="htr" role="tab" aria-selected="false">HTR Finish Drill <span class="history-tab-count">0</span></button>
+        <button class="tab-btn history-tab-btn" data-history-mode="leave_slice" role="tab" aria-selected="false">Leave Slice <span class="history-tab-count">0</span></button>
+        <button class="tab-btn history-tab-btn" data-history-mode="double_slice" role="tab" aria-selected="false">Double Slice <span class="history-tab-count">0</span></button>
+      </nav>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="metric-label">Total Attempts</span>
+        <span id="stat-total" class="stat-value mono">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="metric-label">Solved</span>
+        <span id="stat-solved" class="stat-value mono">0</span>
+      </div>
+    </div>
+
+    <div id="history-averages-panel" class="panel history-averages-panel hidden">
+      <div class="field-header">
+        <h2 id="history-averages-title">Averages &amp; Best</h2>
+        <span id="history-averages-unit" class="badge mono">HTM</span>
+      </div>
+      <div class="history-averages-grid">
+        <div class="avg-card">
+          <span class="metric-label">Best Single</span>
+          <span id="avg-single" class="avg-value mono">—</span>
+          <span id="avg-single-current" class="avg-sub muted-sm mono">Latest: —</span>
+        </div>
+        <div class="avg-card">
+          <span class="metric-label">mo3</span>
+          <span id="avg-mo3" class="avg-value mono">—</span>
+          <span id="avg-mo3-current" class="avg-sub muted-sm mono">Current: —</span>
+        </div>
+        <div class="avg-card">
+          <span class="metric-label">ao5</span>
+          <span id="avg-ao5" class="avg-value mono">—</span>
+          <span id="avg-ao5-current" class="avg-sub muted-sm mono">Current: —</span>
+        </div>
+        <div class="avg-card">
+          <span class="metric-label">ao12</span>
+          <span id="avg-ao12" class="avg-value mono">—</span>
+          <span id="avg-ao12-current" class="avg-sub muted-sm mono">Current: —</span>
+        </div>
+        <div class="avg-card">
+          <span class="metric-label">ao25</span>
+          <span id="avg-ao25" class="avg-value mono">—</span>
+          <span id="avg-ao25-current" class="avg-sub muted-sm mono">Current: —</span>
+        </div>
+        <div class="avg-card">
+          <span class="metric-label">ao50</span>
+          <span id="avg-ao50" class="avg-value mono">—</span>
+          <span id="avg-ao50-current" class="avg-sub muted-sm mono">Current: —</span>
+        </div>
+        <div class="avg-card">
+          <span class="metric-label">ao100</span>
+          <span id="avg-ao100" class="avg-value mono">—</span>
+          <span id="avg-ao100-current" class="avg-sub muted-sm mono">Current: —</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="field-header">
+        <h2 id="history-title">Saved Sessions</h2>
+        <button id="refresh-history-btn" class="btn btn-sm" type="button">Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Mode</th>
+              <th>HTM</th>
+              <th>Status</th>
+              <th>Time Left</th>
+              <th>Scramble</th>
+              <th>NISS</th>
+              <th>Comment</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="static-storage-panel" class="panel hidden">
+      <div class="field-header">
+        <div>
+          <h2>Browser Session Backup</h2>
+          <p class="muted-sm">Sessions are saved locally in your browser. Export JSON to back up or transfer across devices.</p>
+        </div>
+        <div class="inline-actions">
+          <button id="static-export-btn" class="btn btn-sm" type="button">Export JSON</button>
+          <button id="static-import-btn" class="btn btn-sm" type="button">Import JSON</button>
+          <input id="static-import-file" type="file" accept="application/json,.json" hidden>
+          <button id="static-reset-btn" class="btn btn-sm btn-ghost" type="button">Reset</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="resources-view" class="resources-view hidden">
+    <div id="resources-intro" class="panel resources-intro">
+      <h2>FMC Resources</h2>
+      <p class="resources-intro-desc">
+        Built-in FMC tools, trigger sheets, and curated guides for DR, HTR, finishes, and slice insertions.
+      </p>
+    </div>
+
+    <div id="insertion-finder-panel" class="panel resource-bubble-panel if-panel">
+      <details id="insertion-finder-details" class="resource-bubble-details">
+        <summary id="insertion-finder-summary" class="resource-bubble">
+          <div class="resource-bubble-main">
+            <h2>Insertion Finder</h2>
+            <p class="muted-sm resource-bubble-desc">
+              Paste a scramble and a linear or NISS skeleton to find optimal commutator and slice insertions with cancellations.
+            </p>
+          </div>
+          <div class="resource-bubble-meta">
+            <span class="badge badge-ok">3c · 3e · 2e2e · 5c · 3c3e · Slice</span>
+            <span class="resource-bubble-toggle-text muted-sm"></span>
+            <span class="resource-bubble-chevron" aria-hidden="true">▾</span>
+          </div>
+        </summary>
+
+        <div class="resource-bubble-content">
+          <div class="if-inputs-grid">
+            <div class="field-group">
+              <div class="field-header">
+                <label for="if-scramble-input">Scramble</label>
+                <button id="if-use-wb-scramble-btn" class="btn btn-sm btn-ghost" type="button">Use Workbench Scramble</button>
+              </div>
+              <textarea id="if-scramble-input" class="textarea mono" rows="2"
+                        placeholder="R' U' F R2 U2 ..."></textarea>
+            </div>
+            <div class="field-group">
+              <div class="field-header">
+                <label for="if-skeleton-input">Skeleton (linear or NISS)</label>
+                <button id="if-use-wb-skeleton-btn" class="btn btn-sm btn-ghost" type="button">Use Workbench Solution</button>
+              </div>
+              <textarea id="if-skeleton-input" class="textarea mono" rows="3"
+                        placeholder="R U F ... (or NISS with parentheses and // comments)"></textarea>
+            </div>
+          </div>
+
+          <div class="if-actions">
+            <button id="if-run-btn" class="btn btn-primary" type="button">Find Optimal Insertions</button>
+            <button id="if-clear-btn" class="btn btn-ghost" type="button">Clear</button>
+          </div>
+
+          <div id="if-error" class="error-banner hidden" role="alert"></div>
+          <div id="if-status" class="if-status muted-sm hidden"></div>
+
+          <div id="if-results" class="if-results hidden">
+            <div id="if-summary" class="if-summary-grid"></div>
+            <div id="if-solutions-list" class="if-solutions-list"></div>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div id="fmcbot-panel" class="panel resource-bubble-panel fmcbot-panel">
+      <details id="fmcbot-details" class="resource-bubble-details">
+        <summary id="fmcbot-summary" class="resource-bubble">
+          <div class="resource-bubble-main">
+            <h2>FMCbot Solver</h2>
+            <p class="muted-sm resource-bubble-desc">
+              Paste any scramble to generate a full FMCbot solution using uncapped EO/DR/HTR search, NISS, triggers, and slice insertions.
+            </p>
+          </div>
+          <div class="resource-bubble-meta">
+            <span class="badge badge-ok">EO · DR · HTR · Finish · NISS · Slice</span>
+            <span class="resource-bubble-toggle-text muted-sm"></span>
+            <span class="resource-bubble-chevron" aria-hidden="true">▾</span>
+          </div>
+        </summary>
+
+        <div class="resource-bubble-content">
+          <div class="field-group">
+            <div class="field-header">
+              <label for="bot-scramble-input">Scramble</label>
+              <div class="fmcbot-header-btns">
+                <button id="bot-use-wb-scramble-btn" class="btn btn-sm btn-ghost" type="button">Use Workbench Scramble</button>
+                <button id="bot-random-scramble-btn" class="btn btn-sm btn-ghost" type="button">Random WCA Scramble</button>
+              </div>
+            </div>
+            <textarea id="bot-scramble-input" class="textarea mono" rows="2"
+                      placeholder="R' U' F R2 U2 ..."></textarea>
+          </div>
+
+          <div class="if-actions">
+            <button id="bot-run-btn" class="btn btn-primary" type="button">Solve with FMCbot</button>
+            <button id="bot-clear-btn" class="btn btn-ghost" type="button">Clear</button>
+          </div>
+
+          <div id="bot-error" class="error-banner hidden" role="alert"></div>
+
+          <div id="bot-loading" class="fmcbot-loading hidden" role="status" aria-live="polite">
+            <div class="review-loading-spinner" aria-hidden="true"></div>
+            <div class="review-loading-title">Running FMCbot…</div>
+            <div class="review-loading-bar" aria-hidden="true">
+              <div class="review-loading-bar-fill"></div>
+            </div>
+            <div id="bot-loading-elapsed" class="review-loading-elapsed mono muted-sm">Elapsed: 0s</div>
+          </div>
+
+          <div id="bot-results" class="fmcbot-results hidden">
+            <div id="bot-summary" class="if-summary-grid"></div>
+            <div id="bot-phases" class="review-fmcbot-phases"></div>
+            <div class="fmcbot-code-grid">
+              <div class="review-code-box">
+                <span class="metric-label">NISS Solution</span>
+                <code id="bot-niss" class="mono"></code>
+              </div>
+              <div class="review-code-box">
+                <span class="metric-label">Linear Solution</span>
+                <code id="bot-linear" class="mono"></code>
+              </div>
+            </div>
+            <div class="fmcbot-result-actions">
+              <button id="bot-open-wb-btn" class="btn btn-sm btn-secondary" type="button">Open in Workbench</button>
+              <button id="bot-copy-niss-btn" class="btn btn-sm btn-ghost" type="button">Copy NISS</button>
+              <button id="bot-copy-linear-btn" class="btn btn-sm btn-ghost" type="button">Copy Linear</button>
+            </div>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div id="resources-grid" class="resources-sections"></div>
+
+    <div id="resource-embedded-sheets" class="hidden">
+      <div id="dr-triggers-panel" class="panel dr-triggers-panel">
+        <details id="dr-triggers-details" class="dr-triggers-details">
+          <summary id="dr-triggers-summary" class="dr-triggers-bubble">
+            <div class="dr-triggers-bubble-main">
+              <h2>≤5 Move DR Triggers Sheet</h2>
+              <p class="muted-sm dr-triggers-bubble-desc">
+                All 26 irreducible 1–5 move DR triggers (FB EO → UD DR) with alternate forms, case labels, and Workbench practice setups.
+              </p>
+            </div>
+            <div class="dr-triggers-bubble-meta">
+              <span class="badge badge-ok">26 Cases · EO (FB) → DR (UD)</span>
+              <span class="dr-triggers-toggle-text muted-sm"></span>
+              <span class="dr-triggers-chevron" aria-hidden="true">▾</span>
+            </div>
+          </summary>
+
+          <div class="dr-triggers-content">
+            <p class="muted-sm if-subtitle">
+              All 26 irreducible 1–5 move DR triggers up to DR symmetry (mirrors, rotations, and pre-trigger DR setup moves).
+              The final <code>R/L</code> quarter turn may be inverted (<code>R ↔ R'</code>, <code>L ↔ L'</code>).
+              Case labels follow the workbench convention (e.g. <code>4c4e</code> = 4 bad corners, 2 misplaced E-slice edges).
+            </p>
+
+            <div class="dr-triggers-toolbar">
+              <div class="pill-group" role="group" aria-label="Filter DR triggers by move count">
+                <button class="pill dr-trig-filter-btn active" data-moves="all" type="button">All (26)</button>
+                <button class="pill dr-trig-filter-btn" data-moves="1" type="button">1m (1)</button>
+                <button class="pill dr-trig-filter-btn" data-moves="2" type="button">2m (1)</button>
+                <button class="pill dr-trig-filter-btn" data-moves="3" type="button">3m (4)</button>
+                <button class="pill dr-trig-filter-btn" data-moves="4" type="button">4m (11)</button>
+                <button class="pill dr-trig-filter-btn" data-moves="5" type="button">5m (9)</button>
+              </div>
+              <input id="dr-trig-search" class="input dr-trig-search" type="search"
+                     placeholder="Filter by case (e.g. 4c2e, 2c0e), move (F2, L), or name..."
+                     aria-label="Filter DR triggers">
+              <span id="dr-trig-count" class="muted-sm mono">Showing 26 of 26</span>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table dr-triggers-table">
+                <thead>
+                  <tr>
+                    <th>Moves</th>
+                    <th>DR Case</th>
+                    <th>Trigger</th>
+                    <th>Alt Forms</th>
+                    <th>Name / Notes</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="dr-triggers-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div id="htr-triggers-panel" class="panel resource-bubble-panel">
+        <details id="htr-triggers-details" class="resource-bubble-details">
+          <summary id="htr-triggers-summary" class="resource-bubble">
+            <div class="resource-bubble-main">
+              <h2>DR-Breaking HTR Triggers Sheet</h2>
+              <p class="muted-sm resource-bubble-desc">
+                All 10 canonical 7-move irreducible DR-breaking HTR triggers (UD DR → HTR) plus 4 flagship 8-move 1-QT setups that strictly save moves over DR-preserving HTR.
+              </p>
+            </div>
+            <div class="resource-bubble-meta">
+              <span class="badge badge-ok">14 Triggers · DR (UD) → HTR</span>
+              <span class="resource-bubble-toggle-text muted-sm"></span>
+              <span class="resource-bubble-chevron" aria-hidden="true">▾</span>
+            </div>
+          </summary>
+
+          <div class="resource-bubble-content">
+            <p class="muted-sm if-subtitle">
+              These triggers temporarily break UD Domino Reduction using side quarter turns (<code>R/L/F/B</code>) and restore DR directly into HTR — saving 1 move over optimal NISS DR-preserving HTR and 1–2 moves over linear HTR.
+              All 10 canonical 7-move orbits (covering all 80 DR→HTR cosets with a 7m DR-breaking solution) are listed below, plus key 8-move 1-QT setups for 5-QT cases.
+            </p>
+
+            <div class="dr-triggers-toolbar">
+              <div class="pill-group" role="group" aria-label="Filter DR-breaking HTR triggers">
+                <button class="pill htr-trig-filter-btn active" data-filter="all" type="button">All (14)</button>
+                <button class="pill htr-trig-filter-btn" data-filter="7" type="button">7m (10)</button>
+                <button class="pill htr-trig-filter-btn" data-filter="8" type="button">8m (4)</button>
+                <button class="pill htr-trig-filter-btn" data-filter="2c4 4e" type="button">2c4 4e</button>
+                <button class="pill htr-trig-filter-btn" data-filter="2c4 2e" type="button">2c4 2e</button>
+                <button class="pill htr-trig-filter-btn" data-filter="2c4 0e" type="button">2c4 0e</button>
+              </div>
+              <input id="htr-trig-search" class="input dr-trig-search" type="search"
+                     placeholder="Filter by HTR case (e.g. 2c4 4e, 4b5), move (F2, B2), or name..."
+                     aria-label="Filter DR-breaking HTR triggers">
+              <span id="htr-trig-count" class="muted-sm mono">Showing 14 of 14</span>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table dr-triggers-table">
+                <thead>
+                  <tr>
+                    <th>Moves</th>
+                    <th>HTR Case</th>
+                    <th>Trigger</th>
+                    <th>vs DR-Preserving</th>
+                    <th>Notes / Alt Forms</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="htr-triggers-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="/static/cube3d.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
