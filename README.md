@@ -5,7 +5,6 @@
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Dependencies: Zero](https://img.shields.io/badge/Dependencies-Zero%20(stdlib%20only)-blueviolet.svg)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Deploy Pages](https://github.com/ycube26/FMC_trainer/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/ycube26/FMC_trainer/actions/workflows/deploy-pages.yml)
 
 FMC (Fewest Moves Challenge) is an official WCA event where participants have 60 minutes to solve a Rubik's Cube in as few moves as possible in Half Turn Metric (HTM).
 
