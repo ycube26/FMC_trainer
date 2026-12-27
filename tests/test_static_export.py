@@ -45,6 +45,8 @@ class TestStaticExport(unittest.TestCase):
             self.assertIn('src="static/static_api.js"', html)
             self.assertIn("static-engine-banner", html)
             self.assertIn("static-storage-panel", html)
+            self.assertIn('id="home-link" class="home-link" href="../"', html)
+            self.assertIn("← YC's Cubing Tools", html)
 
             # Every $('...') static DOM ID lookup in app.js must exist in index.html.
             app_js = (out / "static" / "app.js").read_text(encoding="utf-8")

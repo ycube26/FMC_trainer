@@ -43,6 +43,7 @@ def export_static_site(
     # Rewrite index.html to use subpath-safe relative URLs and enable static mode.
     html = (static_src / "index.html").read_text(encoding="utf-8")
     html = html.replace('href="/static/styles.css"', 'href="static/styles.css"')
+    html = html.replace('id="home-link" class="home-link hidden"', 'id="home-link" class="home-link"')
     html = html.replace(
         '<script src="/static/cube3d.js"></script>',
         '<script>window.FMC_STATIC_MODE = true;</script>\n'
