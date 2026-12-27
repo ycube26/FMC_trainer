@@ -8,7 +8,7 @@
 
 FMC (Fewest Moves Challenge) is an official WCA event where participants have 60 minutes to solve a Rubik's Cube in as few moves as possible in Half Turn Metric (HTM).
 
-FMC Coach provides a zero-dependency Python engine (`fmc_engine`), an offline-first local web workbench with an interactive 3D cube visualizer (`fmc_web`), and a CLI (`fmc_coach.py`).
+FMC Coach provides a Python engine (`fmc_engine`), an offline-first local web workbench with an interactive 3D cube visualizer (`fmc_web`), and a CLI (`fmc_coach.py`).
 
 ## Quick Start
 
