@@ -76,8 +76,6 @@ FMC_coach/
 
 ## Learning Resources
 
-Local personal study PDFs can be placed in a gitignored `doc/` directory (not redistributed in this repository).
-
 Online references:
 
 - [Hitchhiker's Guide to FMC](https://docs.google.com/document/d/16nu10y1JkUmVDC11c1h_ULzAl4Vze7zR/edit?tab=t.0#heading=h.jr3jiry9pomo)
